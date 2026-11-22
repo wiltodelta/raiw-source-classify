@@ -27,43 +27,28 @@ jobs:
         with:
           ref: main
 
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          python-version: "3.12"
+      - name: Fetch upstream publisher helper (sparse)
+        run: |
+          set -euo pipefail
+          upstream="$RUNNER_TEMP/remove-ai-watermarks"
+          rm -rf "$upstream"
+          git clone --depth 1 --filter=blob:none --sparse \
+            https://github.com/wiltodelta/remove-ai-watermarks.git "$upstream"
+          git -C "$upstream" sparse-checkout set --no-cone \
+            /LICENSE \
+            /docs/source-classify-hf \
+            /scripts/publish_source_classify_hf.py \
+            /scripts/templates/raiw-source-classify-sync-release.yml \
+            /src/remove_ai_watermarks
 
       - name: Pull upstream card changes on schedule or manual run
         if: github.event_name != 'push'
         run: |
           set -euo pipefail
           upstream="$RUNNER_TEMP/remove-ai-watermarks"
-          staged="$RUNNER_TEMP/staged-gh"
-          rm -rf "$upstream" "$staged"
-          git clone --depth 1 https://github.com/wiltodelta/remove-ai-watermarks.git "$upstream"
           upstream_sha="$(git -C "$upstream" rev-parse --short=7 HEAD)"
-          uv run --no-project \
-            python "$upstream/scripts/publish_source_classify_hf.py" \
-            --stage-github-only "$staged"
-          python3 - "$staged" "$PWD" <<'PY'
-          import shutil
-          import sys
-          from pathlib import Path
-
-          src = Path(sys.argv[1])
-          dst = Path(sys.argv[2])
-          expected = {p.relative_to(src) for p in src.rglob("*") if p.is_file()}
-          for existing in list(dst.rglob("*")):
-              rel_parts = existing.relative_to(dst).parts
-              if not rel_parts or rel_parts[0] == ".git":
-                  continue
-              if existing.is_file() and existing.relative_to(dst) not in expected:
-                  existing.unlink()
-          for rel in sorted(expected):
-              target = dst / rel
-              target.parent.mkdir(parents=True, exist_ok=True)
-              shutil.copy2(src / rel, target)
-              if rel.name in ("infer.py", "benchmark.py"):
-                  target.chmod(0o755)
-          PY
+          python3 "$upstream/scripts/publish_source_classify_hf.py" \
+            --sync-github-checkout "$PWD"
           git add -A
           if [ -z "$(git status --porcelain)" ]; then
             echo "Card and scripts already match upstream ($upstream_sha)."
@@ -78,85 +63,9 @@ jobs:
       - name: Ensure verified GitHub Release and weights asset
         env:
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          schema="$(jq -r .schema metrics.json)"
-          artifact="$(jq -r .artifact_file metrics.json)"
-          expected="$(jq -r .artifact_sha256 metrics.json | tr '[:upper:]' '[:lower:]')"
-          size_mb="$(jq -r '.artifact_size_mb // empty' metrics.json)"
-          tag="$(jq -r .github_release_tag metrics.json)"
-          test -n "$artifact" && test "$artifact" != "null"
-          test -n "$tag" && test "$tag" != "null"
-          test "${#expected}" -eq 64
-
-          title="RAIW Source Classify $tag ($schema)"
-          size_note=""
-          if [ -n "$size_mb" ]; then
-            size_note="${size_mb} MB, "
-          fi
-          notes=$(cat <<EOF
-          Pickle-free CPU-only multimodal weights \`$artifact\` (${size_note}\`allow_pickle=False\`, \`sha256=$expected\`).
-
-          - Hugging Face model card: https://huggingface.co/$REPO
-          - Python package: \`pip install "remove-ai-watermarks[source-classify]"\`
-          - Standalone runner: \`uv run https://raw.githubusercontent.com/$REPO/main/infer.py <IMAGE> --json\`
-          EOF
-          )
-          # Strip leading indentation from heredoc
-          notes="$(printf '%s\n' "$notes" | sed 's/^          //')"
-
-          rel_json=""
-          if rel_json="$(gh release view "$tag" --repo "$REPO" --json assets,body,isPrerelease,name 2>/dev/null)"; then
-            has_asset="$(printf '%s' "$rel_json" | jq -r --arg name "$artifact" --arg dig "sha256:$expected" '
-              any(.assets[]; .name == $name and ((.digest // "" | ascii_downcase) == $dig))
-            ')"
-            meta_ok="$(printf '%s' "$rel_json" | jq -r --arg t "$title" --arg b "$notes" '
-              (.name == $t) and (.body == $b) and (.isPrerelease == false)
-            ')"
-            if [ "$has_asset" = "true" ] && [ "$meta_ok" = "true" ]; then
-              echo "Release $tag ($artifact, sha256=$expected) already verified."
-              exit 0
-            fi
-          else
-            has_asset="false"
-            meta_ok="false"
-          fi
-
-          if [ "$has_asset" != "true" ]; then
-            mkdir -p "$RUNNER_TEMP/weights"
-            out="$RUNNER_TEMP/weights/$artifact"
-            if ! curl -fL --retry 3 --retry-delay 2 \
-              "https://huggingface.co/$REPO/resolve/main/$artifact" \
-              -o "$out"; then
-              gh release download "$tag" \
-                --repo "wiltodelta/remove-ai-watermarks" \
-                --pattern "$artifact" \
-                --dir "$RUNNER_TEMP/weights" \
-                --clobber
-            fi
-            echo "$expected  $out" | sha256sum --check
-          fi
-
-          if [ -z "$rel_json" ]; then
-            gh release create "$tag" "$RUNNER_TEMP/weights/$artifact" \
-              --repo "$REPO" \
-              --target "$(git rev-parse HEAD)" \
-              --title "$title" \
-              --notes "$notes" \
-              --latest
-          else
-            if [ "$meta_ok" != "true" ]; then
-              gh release edit "$tag" \
-                --repo "$REPO" \
-                --title "$title" \
-                --notes "$notes" \
-                --prerelease=false \
-                --latest
-            fi
-            if [ "$has_asset" != "true" ]; then
-              gh release upload "$tag" "$RUNNER_TEMP/weights/$artifact" \
-                --repo "$REPO" \
-                --clobber
-            fi
-          fi
+          python3 "$RUNNER_TEMP/remove-ai-watermarks/scripts/publish_source_classify_hf.py" \
+            --ensure-github-release \
+            --metrics-file "$PWD/metrics.json" \
+            --target-sha "$(git rev-parse HEAD)"
