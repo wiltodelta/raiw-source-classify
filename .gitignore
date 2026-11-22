@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.npz
+.DS_Store
+benchmark_cache/
