@@ -1,8 +1,8 @@
 {
   "model_type": "raiw-source-classify",
-  "schema": "multi-provider-source-v8",
-  "artifact_file": "multi-provider-source-v8.npz",
-  "artifact_sha256": "7e7a9ee708bc2d64b45b87829b2c45e487aed3936220fb09843267662c99e0da",
+  "schema": "multi-provider-source-v10",
+  "artifact_file": "multi-provider-source-v10.npz",
+  "artifact_sha256": "b3eb961cc68cf283b399bebf11cdf61b2bf41b98fabca0579f8b61d9141f695f",
   "feature_dimension": 512,
   "stacked_stage2_dimension": 666,
   "providers": [
@@ -21,6 +21,6 @@
   "library_name": "onnx",
   "package": "remove-ai-watermarks[source-classify]",
   "github_repo": "wiltodelta/raiw-source-classify",
-  "github_release_tag": "v8",
+  "github_release_tag": "v10",
   "license": "apache-2.0"
 }
