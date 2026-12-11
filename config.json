@@ -1,5 +1,21 @@
 {
   "model_type": "raiw-source-classify",
+  "architectures": [
+    "RaiwSourceClassifyForImageClassification"
+  ],
+  "auto_map": {
+    "AutoConfig": "configuration_raiw_source_classify.RaiwSourceClassifyConfig",
+    "AutoImageProcessor": "image_processing_raiw_source_classify.RaiwSourceClassifyImageProcessor",
+    "AutoModelForImageClassification": "modeling_raiw_source_classify.RaiwSourceClassifyForImageClassification"
+  },
+  "id2label": {
+    "0": "human",
+    "1": "ai"
+  },
+  "label2id": {
+    "human": 0,
+    "ai": 1
+  },
   "schema": "multi-provider-source-v11",
   "artifact_file": "multi-provider-source-v11.npz",
   "artifact_sha256": "ff53f60e648ec7501a53f32c4332ac8c1a4d4d2a55fa30fc9be6a9f4d4a31a8b",
@@ -18,7 +34,8 @@
     "xai"
   ],
   "abstain_label": "unknown",
-  "library_name": "onnx",
+  "library_name": "transformers",
+  "runtime": "onnxruntime",
   "package": "remove-ai-watermarks[source-classify]",
   "github_repo": "wiltodelta/raiw-source-classify",
   "github_release_tag": "v11",
