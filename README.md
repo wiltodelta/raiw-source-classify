@@ -32,7 +32,7 @@ Here the image crossed the AI detection threshold, but the classifier could not 
 - **Offline CPU:** Install the package and its dependencies in advance. Copy `multi-provider-source-v12.npz` from [Hugging Face](https://huggingface.co/wiltodelta/raiw-source-classify/tree/main) or [GitHub Releases](https://github.com/wiltodelta/raiw-source-classify/releases) and set `RAIW_SOURCE_CLASSIFY_WEIGHTS` to its path. The bundle includes the ONNX model.
 - **Transformers:** Use the model ID in the pipeline example below so Transformers can load the configuration and custom Python modules. The weights file alone does not include those files.
 
-![20-detector AI image detector benchmark card](benchmark-card.png)
+![20-detector AI image detector benchmark card](https://raw.githubusercontent.com/wiltodelta/raiw-source-classify/main/benchmark-card.png)
 
 This model is **not a SynthID detector** and does not decode or verify any cryptographic or invisible watermark payload (`watermark_truth="unknown"`). Its labels describe complete generation and export pixel pipelines, so renderer, geometry, encoding, post-processing, and watermark state may be confounded. `unknown` does not mean that SynthID is absent, and a provider label does not prove that SynthID is present.
 
